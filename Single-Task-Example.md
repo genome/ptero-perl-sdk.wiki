@@ -4,36 +4,86 @@ This is an example of building a `Workflow` that consists of a single `Task` usi
 
 ### Example
 
-Since a `Task` represents work to be done, and not how the work should be done, it's easy to define.  In fact, it only requires a name.
+We start out by creating a workflow, all we need to do is name it.
+```perl
+use Ptero::Builder::Workflow;
+use Ptero::Builder::Detail::Workflow::Task;
+use Ptero::Builder::Job;
+
+my $workflow = Ptero::Builder::Workflow->new(name => "SomeWorkflow");
+```
+
+Since a `Task` represents work to be done, and not how the work should be done, it's easy to define.  In fact, it only requires a name.  To add a task to a workflow use the `->add_task` method.
 
 ```perl
-use Ptero::Builder::Task;
-
-my $some_task = Ptero::Builder::Task->new(
-    name => "SomeTask",
-);
+my $task = Ptero::Builder::Detail::Workflow::Task->new(name => "SomeTask");
+$workflow->add_task($task);
 ```
 
 To add a `Method` to a task, you can use the `->add_method` method like below.
 
 ```perl
-use Ptero::Builder::Job;
-
-my $some_method = Ptero::Builder::Job->new(
+my $method = Ptero::Builder::Job->new(
     name => "SomeMethod",
-    service_url => "http://shell-command.example.com/v1",
+    service_url => "http://some-job-service.example.com/v1",
     parameters => {
         commandLine => [
             'ptero-perl-subroutine-wrapper',
-            '--package' => 'Ptero::Test::Commands',
-            '--subroutine' => 'echo_command'
+            '--package' => 'Some::Perl::Module',
+            '--subroutine' => 'some_subroutine'
         ],
-        environment => get_environment(),
-        user => $ENV{USER},
-        workingDirectory => '/tmp'
+        environment => {PERL5LIB => '/path/to/some/perl/module'},
+        user => 'some_user',
+        workingDirectory => '/tmp',
     },
 );
-
-$some_task->add_method($some_method);
+$task->add_method($method);
 ```
 
+Finally, we just need to add links to the `Workflow` to indicate when we want the task to run.  In this case, we only have one task so it's a little silly but here's how its done:
+
+```perl
+$workflow->create_link(destination => $task);
+$workflow->create_link(source => $task);
+```
+
+This workflow, built up programmatically using the Perl SDK is equivalent to this JSON representation:
+```json
+{
+   "links" : [
+      {
+         "destination" : "SomeTask",
+         "source" : "input connector"
+      },
+      {
+         "destination" : "output connector",
+         "source" : "SomeTask"
+      }
+   ],
+   "tasks" : {
+      "SomeTask" : {
+         "methods" : [
+            {
+               "name" : "SomeMethod",
+               "parameters" : {
+                  "commandLine" : [
+                     "ptero-perl-subroutine-wrapper",
+                     "--package",
+                     "Some::Perl::Module",
+                     "--subroutine",
+                     "some_subroutine"
+                  ],
+                  "environment" : {
+                     "PERL5LIB" : "/path/to/some/perl/module"
+                  },
+                  "user" : "some_user",
+                  "workingDirectory" : "/tmp"
+               },
+               "service" : "job",
+               "serviceUrl" : "http://some-job-service.example.com/v1"
+            }
+         ]
+      }
+   }
+}
+```
